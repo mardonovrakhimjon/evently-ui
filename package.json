@@ -1,0 +1,22 @@
+{
+  "name": "evently-ui",
+  "version": "1.0.0",
+  "description": "Evently — Tadbirlarni boshqarish platformasi uchun zamonaviy Color-Rich Frontend interfeysi",
+  "main": "index.html",
+  "type": "module",
+  "scripts": {
+    "start": "serve -s . -l 3000",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "evently",
+    "django-rest-api",
+    "tailwind",
+    "color-rich",
+    "ui"
+  ],
+  "author": "Rayimjon",
+  "license": "MIT"
+}

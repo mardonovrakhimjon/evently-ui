@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evently — Zamonaviy Tadbirlarni Boshqarish Platformasi</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="selection:bg-indigo-500 selection:text-white">
+
+  <!-- ==========================================
+       1. Header & Navigation
+       ========================================== -->
+  <header class="sticky top-0 z-40 glass-panel border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+      
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-3 cursor-pointer" onclick="window.location.reload()">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        </div>
+        <div>
+          <span class="text-2xl font-black tracking-tight font-display text-gradient-primary">Evently</span>
+          <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-widest text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-full border border-white/5 ml-1.5">API Platform</span>
+        </div>
+      </div>
+
+      <!-- Main Navigation Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-900/60 p-1.5 rounded-2xl border border-white/5 text-xs font-semibold">
+        <button class="tab-nav-btn px-4 py-2 rounded-xl transition-all border border-indigo-500 text-indigo-400 bg-indigo-600/10 cursor-pointer" data-tab="events" id="tab-btn-events">
+          🌟 Barcha Tadbirlar
+        </button>
+        <button class="tab-nav-btn hidden px-4 py-2 rounded-xl transition-all border border-transparent text-slate-400 hover:text-white cursor-pointer" data-tab="my_registrations" id="tab-btn-my-reg">
+          🎟 Mening Ro'yxatlarim
+        </button>
+        <button class="tab-nav-btn hidden px-4 py-2 rounded-xl transition-all border border-transparent text-slate-400 hover:text-white cursor-pointer" data-tab="admin_panel" id="tab-btn-admin">
+          ⚡ Admin Panel
+        </button>
+        <button class="tab-nav-btn px-4 py-2 rounded-xl transition-all border border-transparent text-slate-400 hover:text-white cursor-pointer" data-tab="telegram" id="tab-btn-telegram">
+          🤖 Telegram Bot
+        </button>
+      </nav>
+
+      <!-- User Auth State Area -->
+      <div class="flex items-center gap-3">
+        <!-- Guest State -->
+        <div id="header-auth-guest" class="flex items-center gap-2">
+          <button id="open-login-btn" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white bg-slate-800/60 hover:bg-slate-700/80 transition-colors cursor-pointer border border-white/5">
+            Kirish
+          </button>
+          <button id="open-register-btn" class="px-4 py-2 rounded-xl text-xs font-bold text-white btn-gradient cursor-pointer">
+            Ro'yxatdan o'tish
+          </button>
+        </div>
+
+        <!-- Authenticated State -->
+        <div id="header-auth-user" class="hidden flex items-center gap-3">
+          <div class="flex items-center gap-2.5 bg-slate-900/70 py-1.5 px-3 rounded-2xl border border-white/5">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-pink-500 flex items-center justify-center font-bold text-white text-xs shadow-md">
+              👤
+            </div>
+            <div class="text-left">
+              <div class="flex items-center gap-1.5">
+                <span id="user-display-name" class="text-xs font-bold text-white max-w-[120px] truncate">Yuklanmoqda...</span>
+                <span id="user-role-badge" class="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">USER</span>
+              </div>
+            </div>
+          </div>
+
+          <button id="logout-btn" class="p-2 rounded-xl bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 transition-colors cursor-pointer border border-white/5" title="Tizimdan chiqish">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Mobile Subnav Bar -->
+    <div class="md:hidden flex items-center justify-around border-t border-white/5 bg-slate-950/80 p-2 text-xs font-semibold overflow-x-auto">
+      <button class="tab-nav-btn px-3 py-1.5 text-indigo-400" data-tab="events">Tadbirlar</button>
+      <button class="tab-nav-btn px-3 py-1.5 text-slate-400" data-tab="my_registrations">Mening chiptalarim</button>
+      <button class="tab-nav-btn px-3 py-1.5 text-slate-400" data-tab="admin_panel">Admin</button>
+      <button class="tab-nav-btn px-3 py-1.5 text-slate-400" data-tab="telegram">Telegram</button>
+    </div>
+  </header>
+
+  <!-- ==========================================
+       2. Hero Section & Stats Widgets
+       ========================================== -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-6">
+    <div class="relative rounded-3xl p-8 sm:p-10 overflow-hidden border border-white/10 bg-gradient-to-r from-slate-900/90 via-indigo-950/40 to-slate-900/90 shadow-2xl backdrop-blur-xl">
+      
+      <!-- Background Ambient Glows -->
+      <div class="absolute -top-24 -right-24 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -left-24 w-80 h-80 bg-pink-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+        <div class="max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-bold mb-4">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            Jonli REST API & Telegram Bot Integratsiyasi
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-black text-white font-display tracking-tight leading-tight mb-4">
+            Eng sara seminar, vorkshop va <span class="text-gradient-primary">konferensiyalar</span>
+          </h1>
+          <p class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
+            Tadbirlarga bir bosishda ro'yxatdan o'ting, cheklangan joylarni real vaqtda kuzating va Telegram orqali avtomatik eslatmalar qabul qiling.
+          </p>
+        </div>
+
+        <!-- Quick Info Stats Cards -->
+        <div class="grid grid-cols-2 gap-4 shrink-0">
+          <div class="p-4 rounded-2xl bg-slate-800/50 border border-white/5 backdrop-blur-md">
+            <span class="text-xs text-slate-400 block mb-1">Mavjud tadbirlar</span>
+            <span id="events-count-badge" class="text-2xl font-black text-white font-display">Yuklanmoqda...</span>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-800/50 border border-white/5 backdrop-blur-md">
+            <span class="text-xs text-slate-400 block mb-1">Biznes qoidalari</span>
+            <span class="text-2xl font-black text-emerald-400 font-display">BR-1 … BR-10</span>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-800/50 border border-white/5 backdrop-blur-md">
+            <span class="text-xs text-slate-400 block mb-1">Xavfsizlik</span>
+            <span class="text-2xl font-black text-indigo-400 font-display">JWT Bearer</span>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-800/50 border border-white/5 backdrop-blur-md">
+            <span class="text-xs text-slate-400 block mb-1">Telegram Bot</span>
+            <span class="text-2xl font-black text-pink-400 font-display">aiogram 3.x</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       3. Main Tab Contents
+       ========================================== -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 min-h-[500px]">
+
+    <!-- TAB 1: ALL EVENTS (Barcha tadbirlar) -->
+    <div id="tab-pane-events" class="tab-pane space-y-6">
+      
+      <!-- Search & Filters Toolbar -->
+      <div class="glass-panel p-4 rounded-2xl border border-white/10 flex flex-col md:flex-row items-center justify-between gap-4">
+        
+        <!-- Search Input -->
+        <div class="relative w-full md:w-80">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input
+            type="text"
+            id="filter-search"
+            placeholder="Nomi, mavzusi yoki joyi bo'yicha qidiruv..."
+            class="w-full pl-10 pr-4 py-2.5 bg-slate-900/80 border border-slate-700/80 rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition-colors"
+          />
+        </div>
+
+        <!-- Filter Dropdowns -->
+        <div class="flex items-center gap-3 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
+          
+          <!-- Event Type -->
+          <select id="filter-event-type" class="px-3 py-2.5 bg-slate-900/80 border border-slate-700/80 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer">
+            <option value="">Barcha turlar</option>
+            <option value="conference">Konferensiya</option>
+            <option value="workshop">Vorkshop</option>
+            <option value="seminar">Seminar</option>
+            <option value="masterclass">Master-klass</option>
+          </select>
+
+          <!-- Status -->
+          <select id="filter-status" class="px-3 py-2.5 bg-slate-900/80 border border-slate-700/80 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer">
+            <option value="">Barcha holatlar</option>
+            <option value="upcoming">Kutilmoqda</option>
+            <option value="ongoing">Davom etmoqda</option>
+            <option value="finished">Tugagan</option>
+            <option value="closed">Yopilgan</option>
+          </select>
+
+          <!-- Ordering -->
+          <select id="filter-ordering" class="px-3 py-2.5 bg-slate-900/80 border border-slate-700/80 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer">
+            <option value="start_at">Sana bo'yicha (avval yaqinlari)</option>
+            <option value="-start_at">Sana bo'yicha (oxirgilar)</option>
+            <option value="capacity">Joylar soni bo'yicha</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Events Dynamic Grid -->
+      <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+      <!-- Pagination Toolbar -->
+      <div id="pagination-container" class="glass-panel p-4 rounded-2xl border border-white/10"></div>
+    </div>
+
+    <!-- TAB 2: MY REGISTRATIONS (Mening ro'yxatlarim) -->
+    <div id="tab-pane-my_registrations" class="tab-pane hidden space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-black text-white font-display">Mening Ro'yxatdan O'tishlarim</h2>
+          <p class="text-xs text-slate-400">Siz band qilgan barcha tadbirlar va ularning hozirgi holati.</p>
+        </div>
+      </div>
+      <div id="my-registrations-container"></div>
+    </div>
+
+    <!-- TAB 3: ADMIN PANEL -->
+    <div id="tab-pane-admin_panel" class="tab-pane hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-black text-white font-display">Tadbirlarni Boshqarish Paneli (Admin)</h2>
+          <p class="text-xs text-slate-400">Tadbir qo'shish, tahrirlash, qatnashuvchilar ro'yxatini ko'rish va muddatidan oldin yopish.</p>
+        </div>
+        <button id="open-create-event-btn" class="px-5 py-2.5 btn-gradient rounded-xl text-xs font-bold text-white cursor-pointer flex items-center gap-2 self-start sm:self-auto">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+          Yangi Tadbir Yaratish
+        </button>
+      </div>
+
+      <div id="admin-panel-container" class="glass-panel rounded-3xl border border-white/10 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/80 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <th class="py-3.5 px-4">ID</th>
+                <th class="py-3.5 px-4">Sarlavha</th>
+                <th class="py-3.5 px-4">Turi</th>
+                <th class="py-3.5 px-4">Boshlanish vaqti</th>
+                <th class="py-3.5 px-4">Joylar (Qatnashuvchilar / Sig'im)</th>
+                <th class="py-3.5 px-4">Holati</th>
+                <th class="py-3.5 px-4 text-right">Amallar</th>
+              </tr>
+            </thead>
+            <tbody id="admin-events-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: TELEGRAM BOT INTEGRATION -->
+    <div id="tab-pane-telegram" class="tab-pane hidden space-y-6">
+      <div id="telegram-tab-content"></div>
+    </div>
+
+  </main>
+
+  <!-- ==========================================
+       4. Footer
+       ========================================== -->
+  <footer class="mt-20 border-t border-white/5 py-10 bg-slate-950/80 text-xs text-slate-400">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="font-bold text-slate-200">Evently Platform</span>
+        <span>·</span>
+        <button id="open-api-config-btn" class="hover:text-indigo-400 underline cursor-pointer">
+          Backend API sozlash (127.0.0.1:8000)
+        </button>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="http://localhost:8000/api/docs/" target="_blank" class="hover:text-indigo-400 transition-colors flex items-center gap-1.5 font-semibold">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Swagger Hujjatlari (Docs)
+        </a>
+        <a href="http://localhost:8000/admin/" target="_blank" class="hover:text-indigo-400 transition-colors font-semibold">
+          Django Admin
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==========================================
+       5. Modals (Dialog Oynalari)
+       ========================================== -->
+
+  <!-- AUTH MODAL (Login & Register) -->
+  <div id="auth-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md hidden">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6 sm:p-8 border border-white/10 relative shadow-2xl">
+      <button id="close-auth-modal-btn" class="absolute top-5 right-5 text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+      
+      <!-- Modal Header & Tabs -->
+      <div class="flex border-b border-white/10 mb-6">
+        <button id="auth-tab-login" class="flex-1 py-2 font-bold text-xs border-b-2 border-indigo-500 text-indigo-400 cursor-pointer">
+          Tizimga Kirish
+        </button>
+        <button id="auth-tab-register" class="flex-1 py-2 font-bold text-xs border-b-2 border-transparent text-slate-400 cursor-pointer">
+          Ro'yxatdan O'tish
+        </button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="auth-login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Email manzili</label>
+          <input type="email" id="login-email" required placeholder="nom@misol.uz" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Parol</label>
+          <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <button type="submit" class="w-full py-3 btn-gradient rounded-xl text-xs font-bold text-white cursor-pointer shadow-lg shadow-indigo-500/25 mt-2">
+          Kirish
+        </button>
+
+        <!-- Test Hisoblar Helper Tugmalari -->
+        <div class="pt-4 border-t border-white/5 space-y-2">
+          <span class="block text-[11px] text-slate-400 text-center font-medium">Test hisoblar bilan tezkor to'ldirish:</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="fill-test-admin-btn" class="p-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[11px] font-bold cursor-pointer">
+              Admin (admin@example.com)
+            </button>
+            <button type="button" id="fill-test-user-btn" class="p-2 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[11px] font-bold cursor-pointer">
+              User (testuser@example.com)
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- REGISTER FORM -->
+      <form id="auth-register-form" class="space-y-3 hidden">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Ism</label>
+            <input type="text" id="reg-first-name" required placeholder="Alisher" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Familiya</label>
+            <input type="text" id="reg-last-name" required placeholder="Navoiy" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Telefon raqami</label>
+          <input type="text" id="reg-phone" placeholder="+998901234567" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Email manzili</label>
+          <input type="email" id="reg-email" required placeholder="nom@misol.uz" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Parol</label>
+          <input type="password" id="reg-password" required placeholder="Kamida 8 belgi" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <button type="submit" class="w-full py-3 btn-gradient rounded-xl text-xs font-bold text-white cursor-pointer shadow-lg shadow-indigo-500/25 mt-3">
+          Ro'yxatdan o'tish
+        </button>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- EVENT DETAIL MODAL -->
+  <div id="event-detail-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md hidden">
+    <div class="glass-panel w-full max-w-2xl rounded-3xl p-6 sm:p-8 border border-white/10 relative shadow-2xl">
+      <button class="close-modal-btn absolute top-5 right-5 text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+      <div id="event-detail-content"></div>
+    </div>
+  </div>
+
+  <!-- CREATE / EDIT EVENT MODAL (ADMIN) -->
+  <div id="event-form-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md hidden">
+    <div class="glass-panel w-full max-w-xl rounded-3xl p-6 sm:p-8 border border-white/10 relative shadow-2xl">
+      <button class="close-modal-btn absolute top-5 right-5 text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+      
+      <h3 id="event-form-title" class="text-xl font-bold text-white font-display mb-6">Yangi Tadbir Yaratish (Admin)</h3>
+
+      <form id="event-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Tadbir Sarlavhasi</label>
+          <input type="text" id="event-input-title" required placeholder="Masalan: Sun'iy Intellekt Konferensiyasi" class="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Tadbir turi</label>
+            <select id="event-input-type" class="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+              <option value="seminar">Seminar</option>
+              <option value="masterclass">Master-klass</option>
+              <option value="workshop">Vorkshop</option>
+              <option value="conference">Konferensiya</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Sig'im (Maksimal joylar)</label>
+            <input type="number" id="event-input-capacity" min="1" required class="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Manzil yoki Platforma</label>
+          <input type="text" id="event-input-location" required placeholder="Toshkent sh., IT Park" class="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Boshlanish vaqti</label>
+            <input type="datetime-local" id="event-input-start" required class="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Tugash vaqti</label>
+            <input type="datetime-local" id="event-input-end" required class="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Batafsil Tavsifi</label>
+          <textarea id="event-input-desc" rows="3" placeholder="Tadbir kimlar uchun va nimalar o'rganiladi..." class="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-3">
+          <button type="button" class="close-modal-btn px-4 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold text-slate-300 cursor-pointer">
+            Bekor qilish
+          </button>
+          <button type="submit" class="px-6 py-2.5 btn-gradient rounded-xl text-xs font-bold text-white cursor-pointer shadow-lg shadow-indigo-500/25">
+            Saqlash
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PARTICIPANTS LIST MODAL (ADMIN) -->
+  <div id="participants-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md hidden">
+    <div class="glass-panel w-full max-w-lg rounded-3xl p-6 sm:p-8 border border-white/10 relative shadow-2xl">
+      <button class="close-modal-btn absolute top-5 right-5 text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+      <h3 class="text-xl font-bold text-white font-display mb-4">Tadbir Qatnashuvchilari</h3>
+      <div id="participants-list-content"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container"></div>
+
+  <!-- Application Module Script -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
