@@ -93,23 +93,29 @@ function formatDateRange(startIso, endIso) {
 // ==========================================
 function getEventTypeBadge(type) {
   const map = {
-    conference: { label: "Konferensiya", cls: "badge-conference" },
-    workshop: { label: "Vorkshop", cls: "badge-workshop" },
     seminar: { label: "Seminar", cls: "badge-seminar" },
     masterclass: { label: "Master-klass", cls: "badge-masterclass" },
+    training: { label: "Trening", cls: "badge-training" },
+    workshop: { label: "Vorkshop", cls: "badge-workshop" },
+    conference: { label: "Konferensiya", cls: "badge-conference" },
   };
   const item = map[type] || { label: type, cls: "badge-seminar" };
   return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${item.cls}">${item.label}</span>`;
 }
 
-function getEventStatusBadge(status) {
+function getEventStatusBadge(status, isFinished = false) {
+  if (status === "closed") {
+    return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold badge-closed">Yopilgan</span>`;
+  }
+  if (isFinished || status === "finished") {
+    return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold badge-finished">Tugagan</span>`;
+  }
   const map = {
+    open: { label: "Ochiq", cls: "badge-upcoming" },
     upcoming: { label: "Kutilmoqda", cls: "badge-upcoming" },
     ongoing: { label: "Davom etmoqda", cls: "badge-ongoing" },
-    finished: { label: "Tugagan", cls: "badge-finished" },
-    closed: { label: "Yopilgan", cls: "badge-closed" },
   };
-  const item = map[status] || { label: status, cls: "badge-finished" };
+  const item = map[status] || { label: status, cls: "badge-upcoming" };
   return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold ${item.cls}">${item.label}</span>`;
 }
 
@@ -181,17 +187,17 @@ function renderEventsGrid() {
 
   grid.innerHTML = state.events
     .map((event) => {
-      const isAuth = api.isAuthenticated();
-      const isFull = event.available_seats <= 0;
+      const isUnlimited = event.capacity === null || event.capacity === undefined;
+      const isFull = !isUnlimited && event.available_seats !== null && event.available_seats <= 0;
       const isClosed = event.status === "closed";
       const isFinished = event.is_finished || event.status === "finished";
       const isRegistered = event.is_registered;
 
+      const regCount = event.registered_count ?? 0;
       // Joylar foizi (Capacity progress)
-      const percent = Math.min(
-        100,
-        Math.round(((event.registered_count || 0) / (event.capacity || 1)) * 100)
-      );
+      const percent = isUnlimited
+        ? 0
+        : Math.min(100, Math.round((regCount / (event.capacity || 1)) * 100));
 
       return `
         <div class="glass-card rounded-3xl p-6 flex flex-col justify-between group relative overflow-hidden" data-id="${event.id}">
@@ -202,7 +208,7 @@ function renderEventsGrid() {
             <!-- Header Badges -->
             <div class="flex items-center justify-between gap-2 mb-4">
               ${getEventTypeBadge(event.event_type)}
-              ${getEventStatusBadge(event.status)}
+              ${getEventStatusBadge(event.status, isFinished)}
             </div>
 
             <!-- Title -->
@@ -232,13 +238,23 @@ function renderEventsGrid() {
               <div class="flex items-center justify-between text-xs mb-1.5 font-medium">
                 <span class="text-slate-400">Band qilingan joylar:</span>
                 <span class="${isFull ? 'text-rose-400' : 'text-emerald-400'} font-semibold">
-                  ${event.registered_count || 0} / ${event.capacity} (${event.available_seats} ta bo'sh)
+                  ${
+                    isUnlimited
+                      ? `${regCount} / ∞ (Cheklanmagan)`
+                      : `${regCount} / ${event.capacity} (${event.available_seats} ta bo'sh)`
+                  }
                 </span>
               </div>
               <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
                 <div class="h-full rounded-full transition-all duration-500 ${
-                  isFull ? 'bg-rose-500' : percent > 80 ? 'bg-amber-500' : 'bg-gradient-to-r from-indigo-500 to-emerald-400'
-                }" style="width: ${percent}%"></div>
+                  isUnlimited
+                    ? 'bg-gradient-to-r from-indigo-500 to-cyan-400'
+                    : isFull
+                    ? 'bg-rose-500'
+                    : percent > 80
+                    ? 'bg-amber-500'
+                    : 'bg-gradient-to-r from-indigo-500 to-emerald-400'
+                }" style="width: ${isUnlimited ? 100 : percent}%"></div>
               </div>
             </div>
           </div>
@@ -462,7 +478,7 @@ export async function loadMyRegistrations() {
                     }">
                       ${isActive ? "Faol ishtirokchi ✓" : "Bekor qilingan ✕"}
                     </span>
-                    <span class="text-xs text-slate-400">Yozilgan: ${formatDateTime(reg.registered_at)}</span>
+                    <span class="text-xs text-slate-400">Yozilgan: ${formatDateTime(reg.created_at || reg.registered_at)}</span>
                   </div>
 
                   <h4 class="text-lg font-bold text-white mb-2 font-display line-clamp-1">${escapeHtml(ev.title)}</h4>
@@ -525,7 +541,7 @@ export async function loadAdminPanel() {
       <div class="p-12 text-center text-rose-400 glass-card rounded-3xl">
         <svg class="w-12 h-12 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m0 0v2m0-2h2m-2 0H10m4-8a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
         <p class="text-base font-bold">Ushbu bo'lim faqat tizim Adminlari uchun ruxsat etilgan!</p>
-        <p class="text-xs text-slate-400 mt-1">Admin hisobingiz bilan tizimga kiring (admin@example.com / Admin123!).</p>
+        <p class="text-xs text-slate-400 mt-1">Admin hisobingiz bilan tizimga kiring.</p>
       </div>
     `;
     return;
@@ -550,16 +566,16 @@ export async function loadAdminPanel() {
           <td class="py-3 px-4">${getEventTypeBadge(ev.event_type)}</td>
           <td class="py-3 px-4">${formatDateTime(ev.start_at)}</td>
           <td class="py-3 px-4 font-medium">
-            <span class="text-emerald-400 font-bold">${ev.registered_count || 0}</span> / ${ev.capacity}
+            <span class="text-emerald-400 font-bold">${ev.registered_count || 0}</span> / ${ev.capacity ?? "∞"}
           </td>
-          <td class="py-3 px-4">${getEventStatusBadge(ev.status)}</td>
+          <td class="py-3 px-4">${getEventStatusBadge(ev.status, ev.is_finished)}</td>
           <td class="py-3 px-4 text-right">
             <div class="flex items-center justify-end gap-1.5">
               <button class="admin-part-btn p-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 cursor-pointer" title="Qatnashuvchilar" data-id="${ev.id}">
                 👥
               </button>
-              <button class="admin-edit-btn p-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 cursor-pointer" title="Tahrirlash" data-id="${ev.id}">
-                ✏️
+              <button class="admin-edit-btn px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 font-semibold cursor-pointer inline-flex items-center gap-1" title="Tahrirlash" data-id="${ev.id}">
+                ✏️ <span class="hidden sm:inline">Tahrirlash</span>
               </button>
               ${
                 ev.status !== "closed"
@@ -640,7 +656,8 @@ async function openParticipantsModal(eventId) {
   `;
 
   try {
-    const list = await api.getEventParticipants(eventId);
+    const data = await api.getEventParticipants(eventId);
+    const list = Array.isArray(data) ? data : data.results || [];
     if (!list || list.length === 0) {
       content.innerHTML = `
         <div class="py-12 text-center text-slate-400">
@@ -652,18 +669,20 @@ async function openParticipantsModal(eventId) {
 
     content.innerHTML = `
       <div class="mb-3 text-xs text-slate-400 flex items-center justify-between">
-        <span>Faol qatnashuvchilar soni: <strong class="text-white">${list.length}</strong></span>
+        <span>Faol qatnashuvchilar soni: <strong class="text-white">${data.count ?? list.length}</strong></span>
       </div>
       <div class="max-h-80 overflow-y-auto space-y-2 pr-1">
         ${list
-          .map((item, idx) => `
+          .map((item, idx) => {
+            const displayName = item.full_name || `${item.first_name || ""} ${item.last_name || ""}`.trim() || item.email;
+            return `
             <div class="p-3 bg-slate-900/60 rounded-xl border border-white/5 flex items-center justify-between text-xs">
               <div class="flex items-center gap-3">
                 <span class="w-6 h-6 rounded-full bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 flex items-center justify-center font-bold text-xs">
                   ${idx + 1}
                 </span>
                 <div>
-                  <h5 class="font-bold text-white">${escapeHtml(item.first_name)} ${escapeHtml(item.last_name)}</h5>
+                  <h5 class="font-bold text-white">${escapeHtml(displayName)}</h5>
                   <p class="text-slate-400 text-xs">${escapeHtml(item.email)} ${item.phone_number ? `· ${escapeHtml(item.phone_number)}` : ""}</p>
                 </div>
               </div>
@@ -671,7 +690,8 @@ async function openParticipantsModal(eventId) {
                 ${formatDateTime(item.registered_at)}
               </div>
             </div>
-          `)
+          `;
+          })
           .join("")}
       </div>
     `;
@@ -699,7 +719,8 @@ async function openEventDetailModal(eventId) {
   try {
     const ev = await api.getEvent(eventId);
     const isRegistered = ev.is_registered;
-    const isFull = ev.available_seats <= 0;
+    const isUnlimited = ev.capacity === null || ev.capacity === undefined;
+    const isFull = !isUnlimited && ev.available_seats !== null && ev.available_seats <= 0;
     const isClosed = ev.status === "closed";
     const isFinished = ev.is_finished || ev.status === "finished";
 
@@ -707,7 +728,7 @@ async function openEventDetailModal(eventId) {
       <div class="space-y-6">
         <div class="flex items-center justify-between gap-2">
           ${getEventTypeBadge(ev.event_type)}
-          ${getEventStatusBadge(ev.status)}
+          ${getEventStatusBadge(ev.status, isFinished)}
         </div>
 
         <div>
@@ -730,11 +751,20 @@ async function openEventDetailModal(eventId) {
           </div>
           <div>
             <span class="text-slate-400 block mb-1">Bo'sh joylar:</span>
-            <span class="font-bold text-emerald-400">${ev.available_seats} / ${ev.capacity}</span>
+            <span class="font-bold text-emerald-400">${isUnlimited ? "Cheklanmagan (∞)" : `${ev.available_seats} / ${ev.capacity}`}</span>
           </div>
         </div>
 
-        <div class="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
+        <div class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-end gap-3">
+          ${
+            api.isAdmin()
+              ? `
+              <button id="modal-edit-event-btn" class="px-4 py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/40 border border-indigo-500/40 text-xs font-bold text-indigo-300 cursor-pointer mr-auto">
+                ✏️ Tahrirlash
+              </button>
+            `
+              : ""
+          }
           <button id="close-detail-btn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 cursor-pointer">
             Yopish
           </button>
@@ -762,6 +792,14 @@ async function openEventDetailModal(eventId) {
     `;
 
     document.getElementById("close-detail-btn").onclick = () => modal.classList.add("hidden");
+
+    const editEventBtn = document.getElementById("modal-edit-event-btn");
+    if (editEventBtn) {
+      editEventBtn.onclick = () => {
+        modal.classList.add("hidden");
+        openEditEventModal(ev.id);
+      };
+    }
 
     const regBtn = document.getElementById("modal-register-btn");
     if (regBtn) {
@@ -793,10 +831,12 @@ export function openCreateEventModal() {
   const modal = document.getElementById("event-form-modal");
   const title = document.getElementById("event-form-title");
   const form = document.getElementById("event-form");
+  const statusWrapper = document.getElementById("event-status-wrapper");
   if (!modal || !form) return;
 
   title.innerText = "Yangi Tadbir Yaratish (Admin)";
   form.reset();
+  if (statusWrapper) statusWrapper.classList.add("hidden");
 
   // Ertangi kun sanasini standart sifatida o'rnatish
   const tomorrow = new Date();
@@ -819,17 +859,21 @@ async function openEditEventModal(eventId) {
   editingEventId = eventId;
   const modal = document.getElementById("event-form-modal");
   const title = document.getElementById("event-form-title");
+  const statusWrapper = document.getElementById("event-status-wrapper");
   if (!modal) return;
 
   title.innerText = "Tadbirni Tahrirlash (Admin)";
+  if (statusWrapper) statusWrapper.classList.remove("hidden");
 
   try {
     const ev = await api.getEvent(eventId);
     document.getElementById("event-input-title").value = ev.title || "";
     document.getElementById("event-input-type").value = ev.event_type || "seminar";
     document.getElementById("event-input-location").value = ev.location || "";
-    document.getElementById("event-input-capacity").value = ev.capacity || 20;
+    document.getElementById("event-input-capacity").value = ev.capacity ?? "";
     document.getElementById("event-input-desc").value = ev.description || "";
+    const statusInput = document.getElementById("event-input-status");
+    if (statusInput) statusInput.value = ev.status || "open";
 
     const toLocalIso = (iso) => (iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
     document.getElementById("event-input-start").value = toLocalIso(ev.start_at);
@@ -863,8 +907,18 @@ export async function loadTelegramTab() {
     return;
   }
 
+  try {
+    await api.getMe();
+  } catch {
+    if (!api.isAuthenticated()) {
+      loadTelegramTab();
+      return;
+    }
+  }
+
   const user = api.getUser();
-  const isLinked = user?.is_telegram_linked;
+  const isLinked = Boolean(user?.is_telegram_linked || user?.telegram_chat_id);
+  const tgUsername = user?.telegram_username ? `@${user.telegram_username.replace(/^@/, "")}` : "";
 
   container.innerHTML = `
     <div class="max-w-2xl mx-auto glass-card rounded-3xl p-8 border border-white/10 relative overflow-hidden">
@@ -881,12 +935,18 @@ export async function loadTelegramTab() {
       <div class="p-4 rounded-2xl mb-6 border ${
         isLinked ? "bg-emerald-950/30 border-emerald-500/40 text-emerald-300" : "bg-slate-900/60 border-white/5 text-slate-300"
       }">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
           <div class="flex items-center gap-2.5">
             <span class="w-3 h-3 rounded-full ${isLinked ? "bg-emerald-400 animate-pulse" : "bg-slate-500"}"></span>
             <span class="text-xs font-bold uppercase tracking-wider">${isLinked ? "Telegram Ulangan" : "Telegram Ulanmagan"}</span>
           </div>
-          ${isLinked ? `<span class="text-xs text-emerald-400/80">ID: ${user?.telegram_chat_id || "Bog'langan"}</span>` : ""}
+          ${
+            isLinked
+              ? `<span class="text-xs text-emerald-400/90 font-semibold">${tgUsername ? `${escapeHtml(tgUsername)} · ` : ""}ID: ${user?.telegram_chat_id || "Bog'langan"}</span>`
+              : tgUsername
+              ? `<span class="text-xs text-slate-400">Kiritilgan user: <strong class="text-indigo-300">${escapeHtml(tgUsername)}</strong></span>`
+              : ""
+          }
         </div>
       </div>
 
@@ -898,14 +958,31 @@ export async function loadTelegramTab() {
             <p>✅ Sizning profilingiz Telegram botimizga muvaffaqiyatli bog'langan.</p>
             <p>Barcha muhim xabarnomalar va eslatmalar Telegram orqali avtomatik yuboriladi.</p>
           </div>
+          <button id="unlink-tg-btn" class="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-xs font-semibold text-rose-300 cursor-pointer">
+            Telegram bog'lanishini uzish
+          </button>
         `
             : `
           <p class="text-xs text-slate-300 leading-relaxed">
-            Botimiz orqali bildirishnomalarni faollashtirish uchun quyidagi tugmani bosing va Telegram botda <strong>/start</strong> tugmasini tasdiqlang:
+            Botimiz orqali bildirishnomalarni faollashtirish uchun avval <strong>Telegram foydalanuvchi nomingizni (username)</strong> kiriting, so'ng berilgan havola orqali botda <strong>/start</strong> tugmasini bosing:
           </p>
-          <button id="get-tg-link-btn" class="w-full py-3 btn-gradient rounded-xl text-xs font-bold text-white cursor-pointer shadow-lg shadow-indigo-500/25">
-            Telegram Botga Bog'lanish Havolasini Olish 🔗
-          </button>
+          <form id="tg-link-form" class="space-y-3">
+            <div>
+              <label for="tg-username-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Telegram foydalanuvchi nomi (username)</label>
+              <input
+                type="text"
+                id="tg-username-input"
+                required
+                value="${escapeHtml(tgUsername)}"
+                placeholder="@username (masalan: @ali_dev)"
+                class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              />
+              <p class="text-[11px] text-slate-400 mt-1">Kamida 5 ta belgi (harf, raqam yoki _). Telegram profilingizdagi @username bilan bir xil bo'lishi kerak.</p>
+            </div>
+            <button type="submit" id="get-tg-link-btn" class="w-full py-3 btn-gradient rounded-xl text-xs font-bold text-white cursor-pointer shadow-lg shadow-indigo-500/25">
+              Telegram Botga Bog'lanish Havolasini Olish 🔗
+            </button>
+          </form>
         `
         }
       </div>
@@ -914,25 +991,71 @@ export async function loadTelegramTab() {
     </div>
   `;
 
+  const unlinkBtn = document.getElementById("unlink-tg-btn");
+  if (unlinkBtn) {
+    unlinkBtn.onclick = async () => {
+      if (!confirm("Telegram bog'lanishini uzmoqchimisiz?")) return;
+      try {
+        await api.unlinkTelegram();
+        await api.getMe();
+        showToast("Telegram hisobi uzildi.", "info");
+        loadTelegramTab();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    };
+  }
+
+  const tgForm = document.getElementById("tg-link-form");
   const btn = document.getElementById("get-tg-link-btn");
-  if (btn) {
-    btn.onclick = async () => {
+  if (tgForm && btn) {
+    tgForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("tg-username-input");
+      const rawUsername = input ? input.value.trim() : "";
+      const cleaned = rawUsername.replace(/^@/, "");
+
+      if (!/^[a-zA-Z0-9_]{5,32}$/.test(cleaned)) {
+        showToast("Telegram username 5-32 ta belgi (harf, raqam yoki _) dan iborat bo'lishi kerak.", "warning");
+        if (input) input.focus();
+        return;
+      }
+
       btn.innerText = "Havola generatsiya qilinmoqda...";
       btn.disabled = true;
       try {
-        const data = await api.getTelegramLink();
+        const data = await api.getTelegramLink(cleaned);
+        const botUrl = data.link || data.bot_url;
+        const linkToken = data.link_token || (botUrl && botUrl.includes("start=") ? botUrl.split("start=")[1] : "");
+
+        if (api.user) {
+          api.user.telegram_username = data.telegram_username || cleaned;
+          localStorage.setItem("evently_user", JSON.stringify(api.user));
+        }
+
         const resBox = document.getElementById("tg-link-result");
         resBox.classList.remove("hidden");
         resBox.innerHTML = `
-          <p class="text-xs font-bold text-white mb-2">Quyidagi havola orqali botni oching:</p>
-          <a href="${data.bot_url}" target="_blank" class="block w-full py-2.5 px-4 bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs rounded-xl text-center mb-3 transition-colors">
-            Telegram Botni Ochish (${data.bot_url}) →
+          <p class="text-xs font-bold text-white mb-2">
+            @${escapeHtml(cleaned)} uchun havola tayyor! Quyidagi tugma orqali botni oching:
+          </p>
+          <a href="${escapeHtml(botUrl)}" target="_blank" rel="noopener noreferrer" class="block w-full py-2.5 px-4 bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs rounded-xl text-center mb-3 transition-colors">
+            Telegram Botni Ochish →
           </a>
-          <p class="text-xs text-slate-400">Yoki botga quyidagi token bilan /start yuboring:</p>
-          <code class="block p-2 bg-slate-900 rounded-lg text-xs font-mono text-indigo-300 select-all">${data.link_token}</code>
+          <p class="text-xs text-slate-400 mb-1">Yoki botga quyidagi buyruqni yuboring:</p>
+          <code class="block p-2 bg-slate-900 rounded-lg text-xs font-mono text-indigo-300 select-all mb-3">/start ${escapeHtml(linkToken)}</code>
+          <button type="button" id="refresh-tg-status-btn" class="w-full py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-semibold text-emerald-300 cursor-pointer">
+            Botda /start bosdim — Holatni yangilash 🔄
+          </button>
         `;
+        const refreshBtn = document.getElementById("refresh-tg-status-btn");
+        if (refreshBtn) {
+          refreshBtn.onclick = () => loadTelegramTab();
+        }
+        showToast("Telegram havolasi yaratildi!", "success");
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
         btn.innerText = "Telegram Botga Bog'lanish Havolasini Olish 🔗";
         btn.disabled = false;
       }
@@ -953,30 +1076,34 @@ export function updateAuthUI() {
   const userRoleBadge = document.getElementById("user-role-badge");
   const adminTabBtn = document.getElementById("tab-btn-admin");
   const myRegTabBtn = document.getElementById("tab-btn-my-reg");
+  const mobileAdminBtn = document.getElementById("mobile-tab-btn-admin");
+  const mobileMyRegBtn = document.getElementById("mobile-tab-btn-my-reg");
 
   if (isAuth && user) {
     if (authGuest) authGuest.classList.add("hidden");
     if (authUser) authUser.classList.remove("hidden");
     if (userDisplayName) userDisplayName.innerText = `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.email;
+    const isAdmin = user.role === "admin" || user.is_staff;
     if (userRoleBadge) {
-      const isAdmin = user.role === "admin" || user.is_staff;
       userRoleBadge.innerText = isAdmin ? "ADMIN" : "USER";
       userRoleBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${
         isAdmin ? "bg-amber-500/20 text-amber-300 border border-amber-500/40" : "bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
       }`;
     }
-    if (adminTabBtn) {
-      if (user.role === "admin" || user.is_staff) {
-        adminTabBtn.classList.remove("hidden");
-      } else {
-        adminTabBtn.classList.add("hidden");
-      }
-    }
-    if (myRegTabBtn) myRegTabBtn.classList.remove("hidden");
+    [adminTabBtn, mobileAdminBtn].forEach((btn) => {
+      if (!btn) return;
+      if (isAdmin) btn.classList.remove("hidden");
+      else btn.classList.add("hidden");
+    });
+    [myRegTabBtn, mobileMyRegBtn].forEach((btn) => {
+      if (btn) btn.classList.remove("hidden");
+    });
   } else {
     if (authGuest) authGuest.classList.remove("hidden");
     if (authUser) authUser.classList.add("hidden");
-    if (adminTabBtn) adminTabBtn.classList.add("hidden");
+    [adminTabBtn, mobileAdminBtn, myRegTabBtn, mobileMyRegBtn].forEach((btn) => {
+      if (btn) btn.classList.add("hidden");
+    });
   }
 }
 
@@ -1053,9 +1180,25 @@ function escapeHtml(str) {
 // ==========================================
 // DOM Yuklanganda Boshlang'ich Sozlamalar
 // ==========================================
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   updateAuthUI();
+  if (api.isAuthenticated()) {
+    try {
+      await api.getMe();
+      updateAuthUI();
+    } catch {
+      updateAuthUI();
+    }
+  }
   loadEvents();
+
+  window.addEventListener("evently:session_expired", () => {
+    updateAuthUI();
+    showToast("Sessiya muddati tugadi, iltimos tizimga qayta kiring.", "warning");
+    if (state.activeTab === "telegram") loadTelegramTab();
+    if (state.activeTab === "my_registrations") loadMyRegistrations();
+    if (state.activeTab === "admin_panel") loadAdminPanel();
+  });
 
   // Tab tugmalari
   document.querySelectorAll(".tab-nav-btn").forEach((btn) => {
@@ -1145,7 +1288,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (fillAdminBtn) {
     fillAdminBtn.onclick = () => {
       document.getElementById("login-email").value = "admin@example.com";
-      document.getElementById("login-password").value = "Admin123!";
+      document.getElementById("login-password").value = "Admin12345!";
     };
   }
   if (fillUserBtn) {
@@ -1216,15 +1359,22 @@ document.addEventListener("DOMContentLoaded", () => {
   if (eventForm) {
     eventForm.onsubmit = async (e) => {
       e.preventDefault();
+      const rawCapacity = document.getElementById("event-input-capacity").value.trim();
       const payload = {
         title: document.getElementById("event-input-title").value.trim(),
         event_type: document.getElementById("event-input-type").value,
         location: document.getElementById("event-input-location").value.trim(),
-        capacity: parseInt(document.getElementById("event-input-capacity").value, 10),
+        capacity: rawCapacity === "" ? null : parseInt(rawCapacity, 10),
         description: document.getElementById("event-input-desc").value.trim(),
         start_at: new Date(document.getElementById("event-input-start").value).toISOString(),
         end_at: new Date(document.getElementById("event-input-end").value).toISOString(),
       };
+      if (editingEventId) {
+        const statusInput = document.getElementById("event-input-status");
+        if (statusInput && statusInput.value) {
+          payload.status = statusInput.value;
+        }
+      }
 
       const submitBtn = eventForm.querySelector("button[type=submit]");
       submitBtn.innerText = "Saqlanmoqda...";

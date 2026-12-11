@@ -18,5 +18,8 @@
     "ui"
   ],
   "author": "Rayimjon",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "vite": "^8.3.8"
+  }
 }

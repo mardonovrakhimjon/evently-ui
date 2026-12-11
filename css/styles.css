@@ -79,7 +79,8 @@ h1, h2, h3, h4, .font-display {
 }
 
 /* Color-Rich Badges */
-.badge-conference {
+.badge-conference,
+.badge-training {
   background: linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(14, 165, 233, 0.2) 100%);
   border: 1px solid rgba(59, 130, 246, 0.4);
   color: #60a5fa;

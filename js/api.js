@@ -69,7 +69,12 @@ class ApiClient {
       ...(options.headers || {}),
     };
 
-    if (this.accessToken && !headers["Authorization"]) {
+    const isPublicAuthEndpoint =
+      endpoint.includes("/auth/login/") ||
+      endpoint.includes("/auth/register/") ||
+      endpoint.includes("/auth/token/refresh/");
+
+    if (this.accessToken && !headers["Authorization"] && !isPublicAuthEndpoint) {
       headers["Authorization"] = `Bearer ${this.accessToken}`;
     }
 
@@ -98,7 +103,8 @@ class ApiClient {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        const error = new Error(data.detail || data.message || "Xatolik yuz berdi");
+        const message = this.extractErrorMessage(data);
+        const error = new Error(message);
         error.status = response.status;
         error.code = data.code || null;
         error.data = data;
@@ -109,6 +115,24 @@ class ApiClient {
     } catch (err) {
       throw err;
     }
+  }
+
+  extractErrorMessage(data) {
+    if (!data || typeof data !== "object") return "Xatolik yuz berdi";
+    if (Array.isArray(data) && data.length > 0) return String(data[0]);
+    if (typeof data.detail === "string") return data.detail;
+    if (typeof data.message === "string") return data.message;
+
+    const messages = [];
+    for (const [key, val] of Object.entries(data)) {
+      if (key === "code") continue;
+      if (Array.isArray(val) && val.length > 0) {
+        messages.push(String(val[0]));
+      } else if (typeof val === "string") {
+        messages.push(val);
+      }
+    }
+    return messages.length > 0 ? messages.join(" ") : "Xatolik yuz berdi";
   }
 
   // ==========================================
@@ -130,7 +154,14 @@ class ApiClient {
     });
 
     if (data.access) {
-      this.setSession(data.access, data.refresh, data.user);
+      this.setSession(data.access, data.refresh, data.user || null);
+      if (!data.user) {
+        try {
+          await this.getMe();
+        } catch {
+          // Ignore getMe error if profile fetch fails
+        }
+      }
     }
     return data;
   }
@@ -256,9 +287,17 @@ class ApiClient {
   // 4. Telegram Integratsiyasi
   // ==========================================
 
-  async getTelegramLink() {
+  async getTelegramLink(telegramUsername = "") {
+    const payload = telegramUsername ? { telegram_username: telegramUsername } : {};
     return this.request("/telegram/link/", {
       method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async unlinkTelegram() {
+    return this.request("/telegram/link/", {
+      method: "DELETE",
     });
   }
 }
